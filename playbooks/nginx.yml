@@ -1,0 +1,25 @@
+# playbooks/nginx.yml
+- name: Install and configure Nginx
+  hosts: target
+  become: true
+  tasks:
+    - name: Update apt cache
+      apt: update_cache=yes cache_valid_time=3600
+
+    - name: Install nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Create index.html
+      copy:
+        content: "<h1>Nginx served by Ansible on TARGET</h1>"
+        dest: /var/www/html/index.html
+        mode: '0644'
+
+    - name: Ensure nginx running
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+

@@ -1,0 +1,5 @@
+- import_playbook: playbooks/nginx.yml
+- import_playbook: playbooks/mysql.yml
+- import_playbook: playbooks/postgres.yml
+- import_playbook: playbooks/docker-swarm.yml
+

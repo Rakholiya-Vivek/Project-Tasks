@@ -1,0 +1,79 @@
+# playbooks/postgres.yml
+- name: Install PostgreSQL and seed DB
+  hosts: target
+  become: true
+  vars:
+    pg_user: pguser
+    pg_pass: PgPass123!
+    pg_db: samplepgdb
+
+  tasks:
+    - name: Install PostgreSQL
+      apt:
+        name: postgresql
+        state: present
+        update_cache: yes
+
+    - name: Ensure PostgreSQL is running
+      service:
+        name: postgresql
+        state: started
+        enabled: yes
+
+    - name: Install Python dependencies for PostgreSQL
+      apt:
+        name:
+          - python3-pip
+          - python3-psycopg2
+        state: present
+        update_cache: yes
+
+    # ✅ Fixed privilege escalation for postgres system user
+    - name: Create PostgreSQL user
+      become: true
+      become_user: postgres
+      become_flags: "-H -S"
+      community.postgresql.postgresql_user:
+        name: "{{ pg_user }}"
+        password: "{{ pg_pass }}"
+        state: present
+
+    - name: Create database
+      become: true
+      become_user: postgres
+      become_flags: "-H -S"
+      community.postgresql.postgresql_db:
+        name: "{{ pg_db }}"
+        owner: "{{ pg_user }}"
+        state: present
+
+    - name: Copy pg seed
+      copy:
+        content: |
+          CREATE TABLE IF NOT EXISTS customers (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(100),
+            email VARCHAR(200)
+          );
+          INSERT INTO customers (name,email)
+          VALUES
+            ('Charlie','charlie@example.com'),
+            ('Dana','dana@example.com');
+        dest: /tmp/seed_pg.sql
+        mode: '0644'
+
+    - name: Import pg seed
+      become: true
+      become_user: postgres
+      become_flags: "-H -S"
+      community.postgresql.postgresql_db:
+        name: "{{ pg_db }}"
+        state: restore
+        target: /tmp/seed_pg.sql
+
+    - name: Deploy logrotate for PostgreSQL
+      copy:
+        src: ../logrotate/postgresql
+        dest: /etc/logrotate.d/postgresql
+        mode: '0644'
+

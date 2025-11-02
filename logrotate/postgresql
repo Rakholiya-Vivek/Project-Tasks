@@ -1,0 +1,14 @@
+/var/log/postgresql/*.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 640 postgres adm
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl reload postgresql > /dev/null 2>/dev/null || true
+    endscript
+}
+

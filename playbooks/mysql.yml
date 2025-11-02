@@ -1,0 +1,76 @@
+# playbooks/mysql.yml
+- name: Install MySQL and seed DB
+  hosts: target
+  become: true
+  vars:
+    mysql_root_password: 'YourNewPassword123!'
+    sample_db: sampledb
+    sample_user: sampleuser
+    sample_password: SamplePass123!
+  tasks:
+    - name: Install MySQL server
+      apt:
+        name: mysql-server
+        state: present
+        update_cache: yes
+
+    - name: Ensure MySQL running
+      service:
+        name: mysql
+        state: started
+        enabled: yes
+
+    - name: Install required MySQL Python dependencies
+      ansible.builtin.apt:
+        name: python3-pymysql
+        state: present
+        update_cache: yes
+
+    - name: Set root password and grant privileges
+      community.mysql.mysql_user:
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+        name: root
+        host_all: yes
+        password: "{{ mysql_root_password }}"
+        priv: '*.*:ALL,GRANT'
+        state: present
+
+    - name: Create sample database
+      mysql_db:
+        name: "{{ sample_db }}"
+        state: present
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+
+    - name: Create sample user
+      mysql_user:
+        name: "{{ sample_user }}"
+        password: "{{ sample_password }}"
+        priv: "{{ sample_db }}.*:ALL"
+        state: present
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+
+    - name: Copy seed SQL to target
+      copy:
+        content: |
+          CREATE TABLE IF NOT EXISTS users (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100), email VARCHAR(200));
+          INSERT INTO users (name, email) VALUES ('Alice','alice@example.com'),('Bob','bob@example.com');
+        dest: /tmp/seed_mysql.sql
+        mode: '0644'
+
+    - name: Import seed SQL
+      mysql_db:
+        state: import
+        name: "{{ sample_db }}"
+        target: /tmp/seed_mysql.sql
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+
+    - name: Deploy logrotate for mysql
+      copy:
+        src: ../logrotate/mysql
+        dest: /etc/logrotate.d/mysql
+        mode: '0644'
+

@@ -1,0 +1,14 @@
+/var/log/mysql/*.log /var/log/mysql/*.err {
+    daily
+    missingok
+    rotate 7
+    compress
+    delaycompress
+    notifempty
+    create 640 mysql adm
+    sharedscripts
+    postrotate
+        test -x /usr/bin/mysqladmin && /usr/bin/mysqladmin flush-logs || true
+    endscript
+}
+
